@@ -86,6 +86,10 @@ function formatDate(dateString) {
 }
 
 async function loadClientDashboard() {
+  const today = new Date().toISOString().split("T")[0];  
+  document.getElementById("order-date").setAttribute("min", today);
+
+
   try {
     const [orders, shipments] = await Promise.all([
       fetchJson("/orders"),
@@ -108,6 +112,7 @@ async function loadClientDashboard() {
         <td>${order.cargo_type}</td>
         <td>${formatNumber(order.weight)}</td>
         <td>${order.client_id}</td>
+        <td><button class="delete-btn" onclick="deleteOrder(${order.order_id})">Delete</button></td>
       </tr>`,
     );
 
@@ -169,7 +174,7 @@ async function loadOperatorDashboard() {
 
     renderTable(
       "operator-trucks-body",
-      trucks.slice(0, 5),
+      trucks,
       (truck) => `
       <tr>
         <td>${truck.reg_no}</td>
@@ -178,12 +183,13 @@ async function loadOperatorDashboard() {
         <td>${truck.owner_id}</td>
         <td>${truck.operator_id}</td>
         <td><span class="status ${truck.status.toLowerCase()}">${truck.status}</span></td>
+        <td><button class="delete-btn" onclick="deleteTruck('${truck.reg_no}')">Delete</button></td>
       </tr>`,
     );
 
     renderTable(
       "operator-drivers-body",
-      drivers.slice(0, 5),
+      drivers,
       (driver) => `
       <tr>
         <td>${driver.driver_id}</td>
@@ -192,10 +198,10 @@ async function loadOperatorDashboard() {
         <td>${driver.d_phone}</td>
         <td>${driver.address}</td>
         <td><span class="status ${driver.status.toLowerCase()}">${driver.status}</span></td>
+        <td><button class="delete-btn" onclick="deleteDriver(${driver.driver_id})">Delete</button></td>
       </tr>`,
     );
 
-    // Always show the latest shipments (no slice)
     renderTable(
       "operator-shipments-body",
       shipments,
@@ -213,6 +219,7 @@ async function loadOperatorDashboard() {
             <option value="Completed" ${shipment.status === "Completed" ? "selected" : ""}>Completed</option>
           </select>
         </td>
+        <td><button class="delete-btn" onclick="deleteShipment(${shipment.shipment_id})">Delete</button></td>
       </tr>`,
     );
 
@@ -224,7 +231,7 @@ async function loadOperatorDashboard() {
     } else {
       renderTable(
         "operator-unassigned-orders-body",
-        unassignedOrders.slice(0, 5),
+        unassignedOrders,
         (order) => `
         <tr>
           <td>${order.order_id}</td>
@@ -357,19 +364,20 @@ async function loadAdminDashboard() {
 
     renderTable(
       "admin-clients-body",
-      clients.slice(0, 5),
+      clients,
       (client) => `
       <tr>
         <td>${client.client_id}</td>
         <td>${client.client_name}</td>
         <td>${client.c_phone}</td>
         <td>${client.address}</td>
+        <td><button class="delete-btn" onclick="deleteClient(${client.client_id})">Delete</button></td>
       </tr>`,
     );
 
     renderTable(
       "admin-orders-body",
-      orders.slice(0, 5),
+      orders,
       (order) => `
       <tr>
         <td>${order.order_id}</td>
@@ -385,7 +393,7 @@ async function loadAdminDashboard() {
 
     renderTable(
       "admin-shipments-body",
-      shipments.slice(0, 5),
+      shipments,
       (shipment) => `
       <tr>
         <td>${shipment.shipment_id}</td>
@@ -395,12 +403,13 @@ async function loadAdminDashboard() {
         <td>${shipment.reg_no}</td>
         <td>${shipment.driver_id}</td>
         <td><span class="status ${shipment.status.toLowerCase().replace(" ", "-")}">${shipment.status}</span></td>
+        <td><button class="delete-btn" onclick="deleteShipment(${shipment.shipment_id})">Delete</button></td>
       </tr>`,
     );
 
     renderTable(
       "admin-trucks-body",
-      trucks.slice(0, 5),
+      trucks,
       (truck) => `
       <tr>
         <td>${truck.reg_no}</td>
@@ -415,7 +424,7 @@ async function loadAdminDashboard() {
 
     renderTable(
       "admin-drivers-body",
-      drivers.slice(0, 5),
+      drivers,
       (driver) => `
       <tr>
         <td>${driver.driver_id}</td>
@@ -433,6 +442,58 @@ async function loadAdminDashboard() {
 }
 
 // --- DELETE FUNCTIONS ---
+async function deleteShipment(shipmentId) {
+  if (!confirm(`Are you sure you want to delete shipment ${shipmentId}?`)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`${apiBase}/shipments/${shipmentId}`, {
+      method: "DELETE",
+    });
+
+    if (response.ok) {
+      showToast("Shipment deleted successfully", "success");
+      // Refresh the active dashboard
+      if (sections.operator.classList.contains("active")) {
+        loadOperatorDashboard();
+      } else if (sections.admin.classList.contains("active")) {
+        loadAdminDashboard();
+      }
+    } else {
+      const error = await response.json();
+      showToast(error.error || "Failed to delete shipment", "error");
+    }
+  } catch (error) {
+    console.error("Delete shipment error:", error);
+    showToast("Failed to delete shipment", "error");
+  }
+}
+
+
+async function deleteClient(clientId) {
+  if (!confirm(`Are you sure you want to delete client ${clientId}?`)) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`${apiBase}/clients/${clientId}`, {
+      method: "DELETE",
+    });
+
+    if (response.ok) {
+      showToast("Client deleted successfully", "success");
+      loadAdminDashboard();
+    } else {
+      const error = await response.json();
+      showToast(error.error || "Failed to delete client", "error");
+    }
+  } catch (error) {
+    console.error("Delete client error:", error);
+    showToast("Failed to delete client", "error");
+  }
+}
+
 
 async function deleteOrder(orderId) {
   if (
@@ -450,7 +511,12 @@ async function deleteOrder(orderId) {
 
     if (response.ok) {
       showToast("Order deleted successfully", "success");
-      loadAdminDashboard();
+      // Refresh the active dashboard
+      if (sections.client.classList.contains("active")) {
+        loadClientDashboard();
+      } else if (sections.admin.classList.contains("active")) {
+        loadAdminDashboard();
+      }
     } else {
       const error = await response.json();
       showToast(error.error || "Failed to delete order", "error");
@@ -473,7 +539,12 @@ async function deleteTruck(regNo) {
 
     if (response.ok) {
       showToast("Truck deleted successfully", "success");
-      loadAdminDashboard();
+      // Refresh the active dashboard
+      if (sections.operator.classList.contains("active")) {
+        loadOperatorDashboard();
+      } else if (sections.admin.classList.contains("active")) {
+        loadAdminDashboard();
+      }
     } else {
       const error = await response.json();
       showToast(error.error || "Failed to delete truck", "error");
@@ -496,7 +567,12 @@ async function deleteDriver(driverId) {
 
     if (response.ok) {
       showToast("Driver deleted successfully", "success");
-      loadAdminDashboard();
+      // Refresh the active dashboard
+      if (sections.operator.classList.contains("active")) {
+        loadOperatorDashboard();
+      } else if (sections.admin.classList.contains("active")) {
+        loadAdminDashboard();
+      }
     } else {
       const error = await response.json();
       showToast(error.error || "Failed to delete driver", "error");
@@ -574,12 +650,6 @@ document
 
     const etdInput = document.getElementById("shipment-etd");
     const selectedETD = etdInput.value;
-    const today = new Date().toISOString().split("T")[0];
-
-    if (selectedETD < today) {
-      showToast("ETD cannot be in the past", "error");
-      return;
-    }
 
     const payload = {
       order_id: Number(document.getElementById("shipment-order-id").value),
@@ -606,6 +676,7 @@ document
         `Shipment ${created.shipment_id} created successfully.`,
         "success",
       );
+      document.getElementById("shipment-form").reset();
       loadOperatorDashboard();
     } catch (error) {
       showToast(`Shipment creation failed: ${error.message}`, "error");
@@ -625,13 +696,8 @@ document
       orderDateInput.value = today;
     }
 
-    if (selectedDate < today) {
-      showToast("Order date cannot be in the past", "error");
-      return;
-    }
-
     const payload = {
-      order_date: selectedDate,
+      order_date: selectedDate || today,
       pickup_location: document.getElementById("pickup-location").value.trim(),
       delivery_location: document
         .getElementById("delivery-location")
@@ -656,6 +722,7 @@ document
 
       const created = await response.json();
       showToast(`Order ${created.order_id} created successfully.`, "success");
+      document.getElementById("order-form").reset();
       loadClientDashboard();
     } catch (error) {
       showToast(`Order save failed: ${error.message}`, "error");
@@ -750,7 +817,7 @@ async function applyOrderFilters() {
   const data = await response.json();
   renderTable(
     "admin-orders-body",
-    data.slice(0, 5),
+    data,
     (order) => `
     <tr>
       <td>${order.order_id}</td>
@@ -792,7 +859,7 @@ async function applyShipmentFilters() {
   const data = await response.json();
   renderTable(
     "admin-shipments-body",
-    data.slice(0, 5),
+    data,
     (shipment) => `
     <tr>
       <td>${shipment.shipment_id}</td>
@@ -822,7 +889,7 @@ async function applyTruckFilters() {
   const trucks = await fetchJsonWithParams("/trucks", params);
   renderTable(
     "admin-trucks-body",
-    trucks.slice(0, 5),
+    trucks,
     (truck) => `
     <tr>
       <td>${truck.reg_no}</td>

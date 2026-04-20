@@ -29,6 +29,7 @@
               <th>Cargo</th>
               <th>Weight</th>
               <th>Client ID</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody id="client-orders-body"></tbody>
@@ -119,6 +120,7 @@
                 <th>Owner ID</th>
                 <th>Operator ID</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="operator-trucks-body"></tbody>
@@ -149,6 +151,7 @@
                 <th>Phone</th>
                 <th>Address</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="operator-drivers-body"></tbody>
@@ -184,6 +187,7 @@
                 <th>Driver</th>
                 <th>ETD</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="operator-shipments-body"></tbody>
@@ -235,6 +239,12 @@
               </select>
             </label>
             <label>
+              Fleet Operator ID
+              <input type="number" id="shipment-operator-id" min="1" required />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>
               ETD
               <input type="date" id="shipment-etd" required />
             </label>
@@ -257,6 +267,7 @@
                   <th>Name</th>
                   <th>Phone</th>
                   <th>Address</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="admin-clients-body"></tbody>
@@ -332,6 +343,7 @@
                   <th>Truck</th>
                   <th>Driver</th>
                   <th>Status</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody id="admin-shipments-body"></tbody>
