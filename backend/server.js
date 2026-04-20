@@ -175,48 +175,11 @@ app.get('/orders/unassigned', async (req, res) => {
   }
 });
 
-app.get('/shipments', async (req, res) => {
-  try {
-    const { status, date } = req.query;
-    let query = `
-      SELECT
-        shipment_id,
-        s_date,
-        DATE_FORMAT(ETD, '%Y-%m-%d') AS ETD,
-        order_id,
-        reg_no,
-        driver_id,
-        status
-      FROM SHIPMENT
-      WHERE 1=1
-    `;
-    const params = [];
-
-    if (status && status !== "") {
-      query += ' AND status = ?';
-      params.push(status);
-    }
-    if (date && date !== "") {
-      query += ' AND ETD = ?';
-      params.push(date);
-    }
-
-    query += ' ORDER BY shipment_id DESC';
-    console.log("Query:", query);
-    console.log("Params:", params);
-
-    const [rows] = await db.execute(query, params);
-    res.json(rows);
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
-});
-
 app.post('/shipments', async (req, res) => {
-  const { order_id, reg_no, driver_id, ETD } = req.body;
+  const { order_id, reg_no, driver_id, ETD} = req.body;
 
   if (!order_id || !reg_no || !driver_id || !ETD) {
-    return res.status(400).json({ error: 'order_id, reg_no, driver_id and ETD are required' });
+    return res.status(400).json({ error: 'order_id, reg_no, driver_id, ETD are required' });
   }
 
   try {
@@ -251,7 +214,7 @@ app.post('/shipments', async (req, res) => {
 
     // Set status to 'Initiated'
     const [result] = await db.execute(
-      'INSERT INTO SHIPMENT (s_date, ETD, order_id, reg_no, driver_id, status) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO SHIPMENT (s_date, ETD, order_id, reg_no, driver_id,status) VALUES (?, ?, ?, ?, ?, ?)',
       [s_date, ETD, order_id, reg_no, driver_id, 'Initiated']
     );
 
@@ -349,7 +312,7 @@ app.post('/orders', async (req, res) => {
 });
 
 app.put('/shipments/:id/status', async (req, res) => {
-  const { id } = req.params;
+  const shipmentId = req.params.id;
   const { status } = req.body;
 
   const validStatuses = ['Initiated', 'In Transit', 'Completed'];
@@ -360,14 +323,14 @@ app.put('/shipments/:id/status', async (req, res) => {
   try {
     const [result] = await db.execute(
       'UPDATE SHIPMENT SET status = ? WHERE shipment_id = ?',
-      [status, id]
+      [status, shipmentId]
     );
 
     if (result.affectedRows === 0) {
       return res.status(404).json({ error: 'Shipment not found' });
     }
 
-    const [rows] = await db.execute('SELECT * FROM SHIPMENT WHERE shipment_id = ?', [id]);
+    const [rows] = await db.execute('SELECT * FROM SHIPMENT WHERE shipment_id = ?', [shipmentId]);
     res.json(rows[0]);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -395,6 +358,44 @@ app.delete('/orders/:id', async (req, res) => {
     res.json({ message: 'Order and associated shipment deleted successfully' });
   } catch (err) {
     await db.execute('ROLLBACK');
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/clients/:id', async (req, res) => {
+  const clientId = req.params.id;
+  try {
+    // Check if client has orders
+    const [orderCheck] = await db.execute('SELECT 1 FROM ORDERS WHERE client_id = ? LIMIT 1', [clientId]);
+
+    if (orderCheck.length > 0) {
+      return res.status(400).json({ error: 'Cannot delete client with existing orders' });
+    }
+
+    // Delete client
+    const [result] = await db.execute('DELETE FROM CLIENT WHERE client_id = ?', [clientId]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Client not found' });
+    }
+
+    res.json({ message: 'Client deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/shipments/:id', async (req, res) => {
+  const shipmentId = req.params.id;
+  try {
+    const [result] = await db.execute('DELETE FROM SHIPMENT WHERE shipment_id = ?', [shipmentId]);
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ error: 'Shipment not found' });
+    }
+
+    res.json({ message: 'Shipment deleted successfully' });
+  } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
