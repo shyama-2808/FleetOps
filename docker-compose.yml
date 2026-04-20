@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: fleet_logistics_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: shyam
+      MYSQL_DATABASE: fleet_logistics
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: fleet_logistics_backend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: shyam
+      DB_NAME: fleet_logistics
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+volumes:
+  mysql_data:
